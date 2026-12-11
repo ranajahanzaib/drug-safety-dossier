@@ -1,0 +1,33 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    environment:
+      API_ADDR: :8080
+      CATALOG_PATH: /app/datasets/drug-catalog/catalog.json
+      SNAPSHOT_DIR: /app/data/snapshots
+      OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "/app/api-healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - source-snapshots:/app/data/snapshots
+    restart: unless-stopped
+  ingestion:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/api.Dockerfile
+    entrypoint: ["/app/ingestion"]
+    command: ["-api=http://api:8080"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SYNC_LIMIT: ${SYNC_LIMIT:-0}
+volumes:
+  source-snapshots:
